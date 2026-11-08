@@ -8,11 +8,14 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-exports.sendMail = async(receiverEmail,subject,body) => {
+// options : { text } version texte de l'email, { replyTo } adresse qui reçoit la réponse
+exports.sendMail = async(receiverEmail,subject,body,options={}) => {
     await transporter.sendMail({
     from: process.env.EMAIL,
     to: receiverEmail,
     subject: subject,
-    html: body
+    html: body,
+    ...(options.text ? { text: options.text } : {}),
+    ...(options.replyTo ? { replyTo: options.replyTo } : {}),
   });
 };

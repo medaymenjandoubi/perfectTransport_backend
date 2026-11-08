@@ -3,19 +3,13 @@ const express = require("express");
 const cors = require("cors");
 const morgan = require("morgan");
 const cookieParser = require("cookie-parser");
+const helmet = require("helmet");
 const authRoutes = require("./routes/Auth");
-const productRoutes = require("./routes/Product");
 const messageRoutes = require("./routes/Message");
 const devisRoutes = require("./routes/Devis");
-
-const orderRoutes = require("./routes/Order");
-const cartRoutes = require("./routes/Cart");
-const brandRoutes = require("./routes/Brand");
-const categoryRoutes = require("./routes/Category");
 const userRoutes = require("./routes/User");
-const addressRoutes = require("./routes/Address");
-const reviewRoutes = require("./routes/Review");
-const wishlistRoutes = require("./routes/Wishlist");
+const siteImageRoutes = require("./routes/SiteImage");
+const { UPLOAD_DIR } = require("./utils/ImageStorage");
 const { connectToDB } = require("./database/db");
 
 // server init
@@ -24,30 +18,48 @@ const server = express();
 // database connection
 connectToDB();
 
+// derrière nginx : nécessaire pour que les limiteurs (middleware/RateLimit.js) comptent par vraie IP de client
+// (X-Forwarded-For posé par nginx) et non par IP du proxy, sinon tous les visiteurs partageraient le même compteur
+if (process.env.PRODUCTION === "true") {
+  server.set("trust proxy", 1);
+}
+
+// ORIGIN accepte une ou plusieurs origines séparées par des virgules
+const allowedOrigins = (process.env.ORIGIN || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 // middlewares
+server.use(helmet());
 server.use(
   cors({
-    origin: process.env.ORIGIN,
+    origin: allowedOrigins,
     credentials: true,
-    exposedHeaders: ["X-Total-Count"],
-    methods: ["GET", "POST", "PATCH", "DELETE"],
+    // Content-Disposition : le front lit le nom du fichier de l'export CSV (l'API est sur une autre origine)
+    exposedHeaders: ["X-Total-Count", "Content-Disposition"],
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   })
 );
 server.use(express.json());
 server.use(cookieParser());
 server.use(morgan("tiny"));
 
+// images du site : le nom du fichier change à chaque remplacement, donc cache très long.
+// cross-origin pour /uploads uniquement : le front, sur une autre origine, doit pouvoir afficher les images.
+server.use(
+  "/uploads",
+  (req, res, next) => {
+    res.set("Cross-Origin-Resource-Policy", "cross-origin");
+    next();
+  },
+  express.static(UPLOAD_DIR, { maxAge: "365d", immutable: true, index: false, dotfiles: "ignore" })
+);
+
 // routeMiddleware
-server.use("/auth", authRoutes);
+server.use("/auth", authRoutes); // limiteurs par route : voir routes/Auth.js
 server.use("/users", userRoutes);
-server.use("/products", productRoutes);
-server.use("/orders", orderRoutes);
-server.use("/cart", cartRoutes);
-server.use("/brands", brandRoutes);
-server.use("/categories", categoryRoutes);
-server.use("/address", addressRoutes);
-server.use("/reviews", reviewRoutes);
-server.use("/wishlist", wishlistRoutes);
+server.use("/site-images", siteImageRoutes);
 server.use("/messages", messageRoutes);
 server.use("/devis", devisRoutes);
 
@@ -55,6 +67,9 @@ server.get("/", (req, res) => {
   res.status(200).json({ message: "running" });
 });
 
-server.listen(8000, () => {
-  console.log("server [STARTED] ~ http://localhost:8000");
+const PORT = process.env.PORT || 8000;
+
+// le serveur HTTP est exporté pour les tests (npm test)
+module.exports = server.listen(PORT, () => {
+  console.log(`server [STARTED] ~ http://localhost:${PORT}`);
 });

@@ -1,12 +1,18 @@
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
+const { DEVIS_STATUSES } = require("../utils/Labels");
 
 const devisSchema = new Schema({
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
   email: { type: String, required: true },
+  phone: { type: String }, // obligatoire à la création d'un devis ; absent des anciens devis
   serviceType: { type: String, required: true }, // demenagement, transport, location
   message: { type: String },
+  consent: { type: Boolean, default: false }, // consentement RGPD
+
+  // Suivi par l'administrateur. Les anciens documents n'ont pas ce champ : ils sont traités comme « nouveau ».
+  status: { type: String, enum: DEVIS_STATUSES, default: "nouveau" },
 
   // Champs déménagement
   startAddress: { type: String },

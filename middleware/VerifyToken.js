@@ -9,7 +9,7 @@ exports.verifyToken=async(req,res,next)=>{
 
         // if token is not there, return 401 response
         if(!token){
-            return res.status(401).json({message:"Token missing, please login again"})
+            return res.status(401).json({message:"Session absente, veuillez vous reconnecter"})
         }
 
         // verifies the token 
@@ -23,7 +23,7 @@ exports.verifyToken=async(req,res,next)=>{
 
         // if token is invalid then sends the response accordingly
         else{
-            return res.status(401).json({message:"Invalid Token, please login again"})
+            return res.status(401).json({message:"Session invalide, veuillez vous reconnecter"})
         }
         
     } catch (error) {
@@ -31,10 +31,10 @@ exports.verifyToken=async(req,res,next)=>{
         console.log(error);
         
         if (error instanceof jwt.TokenExpiredError) {
-            return res.status(401).json({ message: "Token expired, please login again" });
+            return res.status(401).json({ message: "Session expirée, veuillez vous reconnecter" });
         } 
         else if (error instanceof jwt.JsonWebTokenError) {
-            return res.status(401).json({ message: "Invalid Token, please login again" });
+            return res.status(401).json({ message: "Session invalide, veuillez vous reconnecter" });
         } 
         else {
             return res.status(500).json({ message: "Internal Server Error" });
